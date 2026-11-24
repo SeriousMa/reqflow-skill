@@ -1,0 +1,13 @@
+version: 1
+requirements:
+  active: docs/requirements-pool.md
+  completed: docs/requirements-pool-completed.md
+  coordinator: main
+sessions:
+  command: scripts/dev-session.sh
+  default: main
+  names: [main, s1, s2]
+  worktrees:
+    main: .
+    s1: ../project-s1
+    s2: ../project-s2
