@@ -2,6 +2,7 @@ version: 1
 requirements:
   active: docs/requirements-pool.md
   completed: docs/requirements-pool-completed.md
+  pending_cancelled: docs/requirements-pool-pending-cancelled.md
   coordinator: main
 sessions:
   command: scripts/dev-session.sh

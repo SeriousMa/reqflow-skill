@@ -1,23 +1,39 @@
 # Requirement workflow
 
-Use the states, document format, and acceptance vocabulary defined by the project. The common sequence is: triage → confirmed → in progress → development complete → external acceptance when applicable → completed.
+Use the states, document format, and acceptance vocabulary defined by the project. The common sequence is: triage → confirmed → in progress → development complete → external acceptance when applicable → completed. Cancelled and suspended requirements retain history outside the active pool when `pending_cancelled` is configured.
+
+Structural `check` uses the configured CLI when available. In prompt-only mode, the coordinator re-reads every configured pool after writing and checks duplicate IDs, orphaned or duplicate details, required sections, and state/document ownership before reporting success.
 
 ## Register
 
-1. Read both active and completed pools. Search by purpose, affected surface, and related requirement IDs, not only exact wording.
-2. Merge duplicates or supplements into the existing entry. If IDs already conflict, stop and report instead of renumbering unrelated history.
-3. High-risk work involving shared contracts, permissions, money, evidence, data, migrations, or external services needs explicit scope, exclusions, observable acceptance criteria, invariants, and verification methods before implementation.
-4. Only the session named by `requirements.coordinator` assigns the next ID. Without `sessions`, the current single session is the coordinator. Re-read both documents immediately before writing because another registration may have completed meanwhile.
-5. Use the project's default initial state. Obtain the current date from the environment.
+1. Read the root and relevant module instructions. Check existing requirements, current designs, and actual behavior before deciding that something is new.
+   - Fully supported: explain the existing entry point, usage, and limits; do not register a duplicate.
+   - Partially supported: identify what already works and register only the missing capability with related IDs.
+   - Not supported: continue normal intake.
+   - Uncertain: use the project's triage state and record the exact verification gap instead of guessing.
+2. Read every configured pool: active, completed, and optional pending/cancelled. Search by purpose, affected surface, and related IDs, not only exact wording.
+3. Present necessary optimization advice before registration: reuse opportunities, interaction or business-language alternatives, impacts, rough cost and risk, and whether to merge, split, suspend, or reprioritize. Do not expand scope on your own; only user-adopted conclusions enter the requirement.
+4. Merge duplicates or supplements into the existing entry. If IDs already conflict, stop and report instead of renumbering unrelated history.
+5. High-risk work involving shared contracts, permissions, money, evidence, data, migrations, or external services needs explicit scope, exclusions, observable acceptance criteria, invariants, and verification methods before implementation.
+6. Only the session named by `requirements.coordinator` assigns the next ID. Without `sessions`, the current single session is the coordinator. When a Reqflow CLI is configured, registration must use it; otherwise re-read all documents immediately before the coordinator writes.
+7. Use the project's default initial state and obtain the current date from the environment. Name attachments only after registration succeeds and the real ID is known. Run the configured structural `check` after writing.
 
-A non-coordinator session returns this draft instead of writing the pools: purpose, scope, exclusions, acceptance criteria, risks, related IDs, and suggested initial state.
+A non-coordinator session returns a draft instead of writing pools: capability findings and evidence, purpose, scope, exclusions, acceptance criteria, risks, related IDs, optimization suggestions, and suggested initial state.
 
 ## Start
 
 1. Confirm the entry meets its risk-appropriate admission criteria. Do not expand scope while implementing.
-2. Bind the worktree to a configured session using the multi-session reference when sessions are enabled.
-3. Record the requirement as in progress through the configured coordination session.
-4. Keep implementation agents read-only with respect to requirement pools. Integrate and review through the coordinator.
+2. Read each affected module's instructions in addition to the root instructions.
+3. Bind the worktree to a configured session using the multi-session reference when sessions are enabled.
+4. Record the requirement as in progress through the configured coordination session, using the CLI when configured.
+5. Keep implementation agents read-only with respect to requirement pools. Integrate and review through the coordinator.
+
+## Cancel, suspend, and resume
+
+- Record cancellation or suspension only after the user's decision. Preserve the original ID, request date, summary, attachments, details, and reason.
+- With the CLI, use `update-status`; it moves the table row and details between the active and pending/cancelled documents. Direct transition to completed is forbidden.
+- A cancelled or suspended requirement cannot be completed directly. Restore it to an active state first, then reconfirm its scope and acceptance criteria.
+- Run structural `check` after every transition. Never delete history to make a pool look clean.
 
 ## Verify
 
@@ -35,7 +51,8 @@ The configured coordination session performs this gate:
 - Missing local evidence is not an external dependency. An external item can be treated as not applicable only when the project already defines that boundary or the user explicitly confirms it; record the reason.
 - Original ID, request date, summary, attachments, design and acceptance links, completion date, and remaining issues are preserved.
 - Record a real implementation commit when one exists. Otherwise state the branch, worktree, and uncommitted status explicitly.
-- Re-read both pools, add the completed record, and remove the corresponding active entry and obsolete active-only progress text as one coordinated edit.
+- With the CLI, use `complete` and a non-empty completion detail file. Without it, re-read every pool and perform one coordinated edit that adds the completed record and removes the active entry plus obsolete active-only progress text.
+- Run structural `check` after archiving.
 - Do not commit, merge, push, create a public repository, or publish a release unless the user explicitly requests that action.
 
-If any gate fails, leave the entry in the active pool with its truthful state.
+If any gate fails, leave the entry in its truthful state and pool.

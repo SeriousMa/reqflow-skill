@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Reqflow 是一个项目无关的 Agent Skill，用于需求驱动交付：需求登记、分诊、开发协调、验证、完成和归档。它也支持使用 Git worktree、固定端口和独立数据库的并行开发 session。
+Reqflow 是一个项目无关的 Agent Skill，用于需求驱动交付：现有能力核查、需求登记、分诊、开发协调、验证、取消/暂缓、完成和归档。它也支持使用 Git worktree、固定端口和独立数据库的并行开发 session。可选的 Python 标准库 CLI 为 Markdown 需求池提供文件锁、结构校验、原子写入和失败恢复。
 
 Skill 本身不包含任何项目名、业务库名、凭据或厂商专用路径。采用它的项目通过 `.reqflow.yml` 和项目说明提供这些信息。
 
@@ -48,15 +48,15 @@ Reqflow 的特点可以概括为：**轻量、可验证、可并行、有边界�
 
 ### 1. 面向完整需求闭环
 
-它不是普通的待办清单，而是覆盖“需求提出 → 查重登记 → 准入分诊 → 开发 → 真实验证 → 外部验收 → 完成归档”的完整过程。每个阶段都有明确的进入条件，避免代码写完就被误认为需求完成。
+它不是普通的待办清单，而是覆盖“现有能力核查 → 需求提出 → 查重登记 → 准入分诊 → 开发 → 真实验证 → 外部验收 → 完成归档”的完整过程。已经完全支持的能力直接说明入口，不重复登记；部分支持时只登记缺失能力。每个阶段都有明确的进入条件，避免代码写完就被误认为需求完成。
 
 ### 2. 以验收证据定义完成
 
-Reqflow 明确区分开发完成、待外部验收和已完成：实现结束不代表验证完成；只剩真机或生产服务等外部事项时才进入待外部验收；所有适用的本地和外部验收通过后，才能归档为已完成。类型检查、编译成功或代理自报完成，都不能单独作为归档依据。
+Reqflow 明确区分开发完成、待外部验收和已完成：实现结束不代表验证完成；只剩真机或生产服务等外部事项时才进入待外部验收；所有适用的本地和外部验收通过后，才能归档为已完成。类型检查、编译成功或代理自报完成，都不能单独作为归档依据。已取消和已暂缓需求进入独立文档并保留完整历史，必须先恢复为活动状态，不能直接归档完成。
 
 ### 3. 单协调者，避免多代理破坏需求池
 
-配置的协调 session 独占需求池写入权，统一查重、分配编号和更新状态。其他实施 session 只提交需求草稿和验证报告；写入前必须重新读取两份需求文档，发现重复编号或并发冲突时停止，而不是擅自改号。这主要解决多代理协作中的重号、覆盖和状态失真。
+配置的协调 session 独占需求池写入权，统一查重、分配编号和更新状态。其他实施 session 只提交需求草稿和验证报告；写入前必须重新读取全部已配置需求文档，发现重复编号或并发冲突时停止，而不是擅自改号。启用随附 CLI 后，登记、状态迁移和归档统一经过文件锁、锁内取号、结构校验和原子替换，不能直接编辑 Markdown 绕过。
 
 ### 4. 原生考虑多 session 隔离
 
@@ -87,11 +87,20 @@ skills/reqflow/
 ├── SKILL.md
 └── references/
     ├── workflow.md
-    └── multi-session.md
+    ├── multi-session.md
+    └── cli.md
+scripts/reqflow.py
+templates/
+├── requirements-pool.md
+├── requirements-pool-completed.md
+└── requirements-pool-pending-cancelled.md
 examples/reqflow.yml
-tests/scenarios.md
+tests/
+├── scenarios.md
+└── test_reqflow.py
 README.md
 README.zh-CN.md
+LICENSE
 ```
 
 ## 安装
@@ -117,10 +126,30 @@ Kimi Code 也识别 `.kimi-code/skills/`。其他兼容 Agent Skills 的运行�
 
 ```bash
 mkdir -p ~/.agents/skills
-ln -s /absolute/path/to/reqflow-skill/skills/reqflow ~/.agents/skills/reqflow
+if [ ! -e ~/.agents/skills/reqflow ] && [ ! -L ~/.agents/skills/reqflow ]; then
+  ln -s /absolute/path/to/reqflow-skill/skills/reqflow ~/.agents/skills/reqflow
+fi
 ```
 
 如果运行时不会自动重新加载技能目录，请重启运行时。
+
+### 可选的需求池 CLI
+
+对于新建的 Markdown 需求池，可以复制 CLI 和三份模板；以下命令不会覆盖已有项目文件：
+
+```bash
+mkdir -p scripts docs
+if [ ! -e scripts/reqflow.py ]; then
+  cp /path/to/reqflow-skill/scripts/reqflow.py scripts/
+fi
+for file in requirements-pool.md requirements-pool-completed.md requirements-pool-pending-cancelled.md; do
+  if [ ! -e "docs/$file" ]; then
+    cp "/path/to/reqflow-skill/templates/$file" docs/
+  fi
+done
+```
+
+CLI 通过 `fcntl` 支持 macOS/Linux，使用模板提供的中文状态名和固定章节标记。已有文档采用其他结构时，先阅读 `skills/reqflow/references/cli.md` 再做适配，不要直接对真实历史运行写命令。
 
 ## 配置
 
@@ -131,6 +160,7 @@ version: 1
 requirements:
   active: docs/requirements-pool.md
   completed: docs/requirements-pool-completed.md
+  pending_cancelled: docs/requirements-pool-pending-cancelled.md
   coordinator: main
 sessions:
   command: scripts/dev-session.sh
@@ -148,14 +178,15 @@ sessions:
 |---|---|
 | `version` | 必须为 `1`。 |
 | `requirements.active`、`requirements.completed` | 写入需求时必填，路径相对于仓库根目录。 |
-| `requirements.coordinator` | 启用 `sessions` 时必填，必须指向一个已配置 session；未启用 `sessions` 时由当前单 session 协调。 |
+| `requirements.pending_cancelled` | 纯流程模式可选，使用随附 CLI 时必填；独立保存已取消、已暂缓需求及其历史。 |
+| `requirements.coordinator` | 启用 `sessions` 或使用 CLI 时必填，必须指向一个已配置 session；纯流程且未启用 `sessions` 时由当前单 session 协调。 |
 | `sessions.command` | 启用 sessions 时必填。Reqflow 固定调用 `<command> <session> print`，项目必须提供这个只读命令契约。 |
 | `sessions.default` | 指定默认 worktree/session，但不会据此隐式绑定非标准 worktree。 |
 | `sessions.names`、`sessions.worktrees` | 必须一起配置；每个 session 对应一个相对于仓库根目录的 worktree 路径。 |
 
 session 命令由项目提供。成功打印配置并不等于已经验证隔离。不使用并行 session 的项目可以完全省略 `sessions`，只使用需求工作流。
 
-项目说明仍然是构建命令、测试命令、状态名称、文档格式和风险验收规则的权威来源。缺少配置时，Reqflow 会停止并报告，而不是自行猜测。
+项目说明仍然是构建命令、测试命令、状态名称、文档格式和风险验收规则的权威来源。缺少配置时，Reqflow 会停止并报告，而不是自行猜测。启用 CLI 后，所有需求池写入都必须通过 CLI，并在每次写入后执行 `check`；不能直接编辑 Markdown 绕过锁和结构校验。实施前还要同时读取根目录与涉及模块的项目约定。
 
 ## 使用
 
@@ -170,7 +201,9 @@ Kimi Code 也支持手动调用：
 
 ```text
 /skill:reqflow doctor
+/skill:reqflow check
 /skill:reqflow register <需求描述>
+/skill:reqflow update-status REQ-42 已暂缓
 /skill:reqflow complete REQ-42
 ```
 
@@ -184,7 +217,9 @@ Kimi Code 也支持手动调用：
 
 ## 验证
 
-`tests/scenarios.md` 包含提前归档、危险 session 捷径、并发登记和证据缺失等可重复压力场景，也保存了人工记录的基线与 skill 引导结果。它不是自动测试套件，也不是逐字对话记录归档。
+使用 `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_reqflow.py -v` 运行 CLI 测试。测试在临时目录覆盖并发登记、协调 worktree 权限、状态迁移、结构校验、归档和失败恢复，不接触真实需求文档。
+
+`tests/scenarios.md` 包含提前归档、危险 session 捷径、并发登记和证据缺失等可重复压力场景，也保存了人工记录的基线与 skill 引导结果。场景文档不是自动测试套件，也不是逐字对话记录归档。
 
 ## 许可证
 
