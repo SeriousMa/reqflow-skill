@@ -19,6 +19,7 @@ A requirement is not complete merely because implementation or compilation finis
 - Coordinator-session ownership of active, completed, and pending/cancelled pools
 - Optional CLI with file locking, locked ID allocation, structural validation, and atomic rollback
 - Root and module instruction discovery
+- Automatic three-way worktree/session recommendations before development starts
 - Explicit worktree/session binding and fixed-resource checks
 - Guards against implicit diff copying, process termination, port switching, and database fallback
 - Read-only `check` and `doctor` operations
@@ -128,7 +129,7 @@ Configuration contract:
 | `sessions.default` | Names the default worktree/session, but never implicitly binds a nonstandard worktree. |
 | `sessions.names`, `sessions.worktrees` | Required together. Every configured session has one worktree path; worktree paths are relative to the repository root. |
 
-The session command is project-owned. Printing configuration alone never proves isolation. Projects without parallel sessions can omit the entire `sessions` mapping and use the requirement workflow alone.
+The session command is project-owned. Printing configuration alone never proves isolation. Projects without parallel sessions can omit the entire `sessions` mapping: the current single development session needs no session binding or command. They can still use confirmed worktree-only code isolation while sharing runtime resources sequentially; only independent session runtime resources require additional configuration.
 
 The project's instructions remain authoritative for build commands, test commands, state names, document format, and risk-specific acceptance rules. Reqflow stops rather than inventing missing configuration. When the CLI is enabled, all pool writes use it and `check` runs after every write; direct Markdown edits must not bypass its lock and validation. Before implementation, read both root instructions and the instructions of every affected module.
 
@@ -153,9 +154,21 @@ Kimi Code also supports manual invocation:
 
 Each operation performs only the requested phase and its prerequisites. See `skills/reqflow/references/workflow.md` and `skills/reqflow/references/multi-session.md` for the exact gates.
 
+### Environment recommendations
+
+`start` includes a read-only environment assessment with three possible recommendations:
+
+- **Current worktree + current session** when no concrete code or runtime isolation need exists.
+- **Independent worktree + current session** for code, branch, or dependency isolation when runtime resources can still be shared sequentially.
+- **Independent worktree + independent session** for simultaneous services or actual port, database, runtime, or shared external-effect isolation.
+
+Every recommendation includes observed evidence, expected benefit and setup/maintenance cost, required resources, and the next action. Task size and duration alone do not justify isolation. An explicit user environment selection is preserved while conflicts and missing resources are reported.
+
 ## Safety model
 
-Reqflow treats vague urgency as insufficient authorization. It will not create worktrees, copy uncommitted changes, stop an identified process, mutate Git history, publish a repository, or touch external resources without the appropriate explicit request.
+A recommendation is not authorization to create a worktree or establish/change a session binding. After the user confirms a concrete plan using configured or explicitly selected values, Reqflow may perform exactly that operation. Read-only verification of an existing configured binding needs no rebinding confirmation. `sessions.worktrees` supplies the worktree path but has no branch/base field; branch/base comes from other explicit project instructions or user selection before creation.
+
+Reqflow treats vague urgency as insufficient authorization. Creation/binding confirmation does not extend to copying uncommitted changes, stopping an identified process, mutating Git history, publishing a repository, allocating dynamic ports, selecting another database, or touching external resources.
 
 A port conflict blocks only the affected service. Independent tests may continue after session and database binding is safe, but their success does not prove that the blocked service or end-to-end flow was verified.
 
@@ -163,7 +176,7 @@ A port conflict blocks only the affected service. Independent tests may continue
 
 Run the CLI suite with `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_reqflow.py -v`. It uses temporary directories for concurrent registration, coordinator enforcement, state migration, validation, archival, and rollback checks.
 
-`tests/scenarios.md` contains repeatable pressure scenarios for premature archival, unsafe session shortcuts, concurrent registration, and missing evidence. It also contains manually recorded baseline and skill-guided observations; the scenario document is not a self-running test suite or a transcript archive.
+`tests/scenarios.md` contains repeatable pressure scenarios for premature archival, unsafe session shortcuts, concurrent registration, missing evidence, environment recommendations, and creation authorization. It also contains manually recorded baseline and skill-guided observations; the scenario document is not a self-running test suite or a transcript archive.
 
 ## License
 

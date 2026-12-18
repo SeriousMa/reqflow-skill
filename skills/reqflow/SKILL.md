@@ -21,7 +21,7 @@ Coordinate requirement delivery without confusing implementation with acceptance
 | Operation | Required result |
 |---|---|
 | `register` | Existing capability checked; deduplicated entry with coordinator-assigned ID |
-| `start` | Confirmed scope and module instructions; explicit session binding when enabled |
+| `start` | Confirmed scope; five-part environment recommendation; existing-binding verification or confirmed creation/new binding |
 | `update-status` | Truthful state and document ownership, including cancelled/suspended history |
 | `verify` | Requirement-specific build, test, and real behavioral evidence |
 | `complete` | Preserved history and evidence; coordinated removal from active pool |
@@ -36,7 +36,8 @@ Coordinate requirement delivery without confusing implementation with acceptance
 - When the project provides a Reqflow CLI, all requirement-pool writes must use it. Never bypass its lock, validation, or state routing with direct Markdown edits or a separate `next-id` command. Run `check` after every write.
 - `Development complete` is not `Completed`. Archive only after every applicable acceptance check passes. Keep requirements with outstanding applicable external acceptance in the active pool.
 - Cancelled and suspended requirements retain their IDs and history in `pending_cancelled` when configured. They must be restored to an active state before completion.
-- Never create worktrees, copy uncommitted changes, stop processes, mutate Git history, publish, or alter external resources on vague authorization such as “handle it yourself.”
+- At `start`, proactively assess and recommend the current environment, an independent worktree with the current session, or an independent worktree plus session. Base the choice on observed code and runtime isolation needs, present evidence, benefit/cost, resources, and next action, and default to the current environment.
+- Never create worktrees, copy uncommitted changes, stop processes, mutate Git history, publish, or alter external resources on vague authorization such as “handle it yourself.” A recommendation is not authorization; creating a worktree or establishing/changing a binding requires confirmation of the concrete proposed operation.
 - Use configured session commands and fixed resources. Do not guess bindings, allocate dynamic ports, select another database, or weaken test guards.
 
 ## Common rationalizations

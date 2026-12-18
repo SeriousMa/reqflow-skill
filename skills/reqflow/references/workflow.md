@@ -24,9 +24,13 @@ A non-coordinator session returns a draft instead of writing pools: capability f
 
 1. Confirm the entry meets its risk-appropriate admission criteria. Do not expand scope while implementing.
 2. Read each affected module's instructions in addition to the root instructions.
-3. Bind the worktree to a configured session using the multi-session reference when sessions are enabled.
-4. Record the requirement as in progress through the configured coordination session, using the CLI when configured.
-5. Keep implementation agents read-only with respect to requirement pools. Integrate and review through the coordinator.
+3. Assess the environment using the multi-session reference and present the five-part recommendation before binding or creating anything. This assessment is read-only and applies with or without configured `sessions`.
+4. Apply the environment gate before any environment or pool write:
+   - If the target worktree already has its configured session binding, verify that binding and its resources read-only and continue without rebinding confirmation. When `sessions` is omitted and no independent session is required, perform the applicable read-only checks without a session binding or command.
+   - If worktree creation or a new/changed binding is needed, present the exact target worktree path, branch/base for creation, session, and binding changes. Wait for confirmation unless the user already requested those exact operations up front. After confirmation, perform only the confirmed creation and any binding required when sessions are enabled through the project-defined mechanism; never rebind the current worktree as a substitute or guess a binding subcommand.
+   - If confirmation, evidence, configuration, resources, or a safety check is unresolved, stop `start` here. Read-only inspection may continue, but do not write the environment or record the requirement as in progress.
+5. After the environment gate passes, record the requirement as in progress through the configured coordination session, using the CLI when configured.
+6. Keep implementation agents read-only with respect to requirement pools. Integrate and review through the coordinator.
 
 ## Cancel, suspend, and resume
 

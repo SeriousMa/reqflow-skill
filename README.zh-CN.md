@@ -60,7 +60,7 @@ Reqflow 明确区分开发完成、待外部验收和已完成：实现结束不
 
 ### 4. 原生考虑多 session 隔离
 
-Reqflow 将 worktree、端口和数据库视为一套绑定资源：一个 worktree 必须显式绑定一个 session，API、前端、业务库和测试库必须属于同一 session，非标准 feature worktree 不会被自动猜测归属。端口冲突只阻塞对应服务；独立测试在安全绑定后仍可继续。Skill 负责协调和检查，真正的隔离仍由项目脚本与测试守卫执行。
+Reqflow 在开发开始前自动评估隔离需求，分别推荐留在当前环境、独立 worktree 并复用当前 session、或独立 worktree + session，并说明依据、收益、成本、所需资源和下一步。它将 worktree、端口和数据库视为一套绑定资源：一个 worktree 必须显式绑定一个 session，API、前端、业务库和测试库必须属于同一 session，非标准 feature worktree 不会被自动猜测归属。端口冲突只阻塞对应服务；独立测试在安全绑定后仍可继续。Skill 负责协调和检查，真正的隔离仍由项目脚本与测试守卫执行。
 
 ### 5. 对高风险操作设置授权边界
 
@@ -184,7 +184,7 @@ sessions:
 | `sessions.default` | 指定默认 worktree/session，但不会据此隐式绑定非标准 worktree。 |
 | `sessions.names`、`sessions.worktrees` | 必须一起配置；每个 session 对应一个相对于仓库根目录的 worktree 路径。 |
 
-session 命令由项目提供。成功打印配置并不等于已经验证隔离。不使用并行 session 的项目可以完全省略 `sessions`，只使用需求工作流。
+session 命令由项目提供。成功打印配置并不等于已经验证隔离。不使用并行 session 的项目可以完全省略 `sessions`：当前单开发 session 无需 session 绑定或命令。此类项目仍可在确认后使用 worktree-only 代码隔离并顺序共享运行资源；只有需要独立 session 运行资源时才需要补充配置。
 
 项目说明仍然是构建命令、测试命令、状态名称、文档格式和风险验收规则的权威来源。缺少配置时，Reqflow 会停止并报告，而不是自行猜测。启用 CLI 后，所有需求池写入都必须通过 CLI，并在每次写入后执行 `check`；不能直接编辑 Markdown 绕过锁和结构校验。实施前还要同时读取根目录与涉及模块的项目约定。
 
@@ -209,9 +209,21 @@ Kimi Code 也支持手动调用：
 
 每次只执行用户请求的阶段及其前置检查。具体门禁见 `skills/reqflow/references/workflow.md` 和 `skills/reqflow/references/multi-session.md`。
 
+### 环境推荐
+
+`start` 包含只读环境评估，可能给出三种推荐：
+
+- **当前 worktree + 当前 session**：没有明确的代码或运行资源隔离需求。
+- **独立 worktree + 当前 session**：需要代码、分支或依赖隔离，但运行资源仍可顺序共享。
+- **独立 worktree + 独立 session**：需要同时运行服务，或端口、数据库、运行环境、共享外部副作用存在实际隔离需求。
+
+每次推荐都会说明观察到的事实、预期收益、配置和维护成本、所需资源及下一步。任务规模和预计耗时本身不构成隔离理由。用户明确选择环境时保留其选择，同时报告冲突和缺失资源。
+
 ## 安全边界
 
-笼统的催促不等于明确授权。没有相应的明确请求，Reqflow 不会创建 worktree、复制未提交改动、停止已识别进程、修改 Git 历史、发布仓库或操作外部资源。
+推荐本身不授权创建 worktree 或建立、变更 session 绑定。用户确认由已配置或明确选择的值组成的具体方案后，Reqflow 可以执行该方案中的操作。对已有配置绑定进行只读核验不需要重新绑定授权。`sessions.worktrees` 只提供 worktree 路径，没有 branch/base 字段；创建前的 branch/base 必须来自其他明确的项目说明或用户选择。
+
+笼统的催促不等于明确授权。创建/绑定确认不延伸为复制未提交改动、停止已识别进程、修改 Git 历史、发布仓库、动态分配端口、改选数据库或操作外部资源的授权。
 
 端口冲突只阻塞受影响的服务。session 和数据库绑定安全后，独立测试仍可继续，但测试通过不能证明被阻塞的服务或端到端流程已经验收。
 
@@ -219,7 +231,7 @@ Kimi Code 也支持手动调用：
 
 使用 `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_reqflow.py -v` 运行 CLI 测试。测试在临时目录覆盖并发登记、协调 worktree 权限、状态迁移、结构校验、归档和失败恢复，不接触真实需求文档。
 
-`tests/scenarios.md` 包含提前归档、危险 session 捷径、并发登记和证据缺失等可重复压力场景，也保存了人工记录的基线与 skill 引导结果。场景文档不是自动测试套件，也不是逐字对话记录归档。
+`tests/scenarios.md` 包含提前归档、危险 session 捷径、并发登记、证据缺失、环境推荐和创建授权等可重复压力场景，也保存了人工记录的基线与 skill 引导结果。场景文档不是自动测试套件，也不是逐字对话记录归档。
 
 ## 许可证
 
